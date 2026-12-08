@@ -37,17 +37,19 @@ footer{text-align:center;font-size:12px;opacity:.45;margin-top:20px;line-height:
 <div class="wallet">🫧 <span id="p">0</span> pearls</div>
 <button class="daily" id="d"></button>
 <div id="list"></div>
-<footer>Pearls you earn in any game are shared, so spend them on Ink Dash skins.<br>Tip: Share → Add to Home Screen to play full-screen.</footer>
+<footer>Pearls are shared across every game. Spend them on Ink Dash skins and revives, Breaker upgrades and puzzle power-ups.<br>Tip: Share → Add to Home Screen to play full-screen.</footer>
 </main>
 <script>
 const G=[
  ['ink','🐙','Ink Dash','Hold to swim through 5 ocean zones. Dodge sharks, grab power-ups.','#b06cff','inkBest'],
- ['blocks','🧩','Reef Blocks','Drag blocks, clear lines, chain combos.','#ff7ad9','blocks_best'],
- ['merge','🫧','Pearl Merge','Swipe to merge sea creatures up to the 🐙.','#7af','merge_best'],
- ['stack','🪸','Coral Stack','Tap to drop. Stack perfectly, build to the sky.','#ffd54a','stack_best'],
- ['breaker','🎯','Bubble Breaker','Smash bricks across levels, grab power-ups.','#2fd1c0','breaker_best']
+ ['blocks','🧩','Reef Blocks','Classic, Blitz, Daily and 36 Adventure levels. Drag, clear, combo.','#ff7ad9','blocks_bests'],
+ ['merge','🫧','Pearl Merge','5 modes, special tiles, ranks and a creature Codex.','#7af','merge_bests'],
+ ['stack','🪸','Coral Stack','Classic, Zen and Daily. Build from the seafloor to outer space.','#ffd54a',()=>{const b=J('stack_stats')?.best;return b&&typeof b==='object'?mx(b):0}],
+ ['breaker','🎯','Bubble Breaker','Worlds, 4 bosses, power-ups and an upgrade shop.','#2fd1c0','breaker_best']
 ];
-const ls=k=>+localStorage.getItem(k)||0;
+const J=k=>{try{return JSON.parse(localStorage.getItem(k))}catch(e){return null}};
+const mx=o=>Math.max(0,...Object.values(o).map(Number).filter(n=>n>=0));
+const ls=k=>{if(typeof k==='function')return k();const v=J(k);return v&&typeof v==='object'?mx(v):+v||0};
 const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
 function dailyState(){const last=+localStorage.dailyLast||0,st=+localStorage.dailyStreak||0,d=day();return{ready:last<d,streak:last===d-1||last===d?st:0}}
 document.getElementById('d').onclick=()=>{const s=dailyState();if(!s.ready)return;const n=s.streak+1,r=20+10*Math.min(n-1,6);

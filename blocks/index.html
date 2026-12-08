@@ -354,13 +354,16 @@ const $=id=>document.getElementById(id);
 const wrap=$('wrap'),cv=$('cv'),ctx=cv.getContext('2d');
 
 /* ---------- persistent data ---------- */
-let settings=Object.assign({snd:true,vib:true,fx:true},store.get('set',{}));
-let pw=Object.assign({bomb:1,reroll:1,rotate:1},store.get('pw',{}));
-let bests=Object.assign({classic:0,blitz:0},store.get('bests',{}));
-{const ob=store.get('best',0);if(ob>bests.classic){bests.classic=ob;store.set('bests',bests)}}
-let advStars=store.get('adv',[]);
-let daily=store.get('daily',{date:'',best:0,plays:0});
-let totalLines=store.get('lines',0),themeIdx=store.get('theme',0);
+const num=(v,d)=>typeof v==='number'&&isFinite(v)?v:d;
+const obj=v=>v&&typeof v==='object'&&!Array.isArray(v)?v:{};
+let settings=Object.assign({snd:true,vib:true,fx:true},obj(store.get('set',{})));
+for(const k of['snd','vib','fx'])settings[k]=settings[k]!==false;
+let pw={};{const raw=obj(store.get('pw',{}));for(const k of['bomb','reroll','rotate'])pw[k]=Math.max(0,Math.floor(num(raw[k],1)))}
+let bests;{const raw=obj(store.get('bests',{}));bests={classic:Math.max(0,num(raw.classic,0)),blitz:Math.max(0,num(raw.blitz,0))}}
+{const ob=num(store.get('best',0),0);if(ob>bests.classic){bests.classic=ob;store.set('bests',bests)}}
+let advStars=(()=>{const a=store.get('adv',[]),out=[];for(let i=0;i<ADV_LEVELS;i++){const v=Array.isArray(a)?a[i]:0;out.push(typeof v==='number'&&v>=0&&v<=3?Math.floor(v):0)}return out})();
+let daily=(()=>{const d=obj(store.get('daily',null));return{date:typeof d.date==='string'?d.date:'',best:Math.max(0,num(d.best,0)),plays:Math.max(0,Math.floor(num(d.plays,0)))}})();
+let totalLines=Math.max(0,num(store.get('lines',0),0)),themeIdx=Math.floor(num(store.get('theme',0),0));
 if(!THEMES[themeIdx]||THEMES[themeIdx].req>totalLines)themeIdx=0;
 let T=THEMES[themeIdx];
 function today(){const d=new Date();return d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0')}
@@ -422,7 +425,7 @@ function buzz(p){if(!settings.vib)return;try{if(navigator.vibrate)navigator.vibr
 let mode='classic',rng=Math.random,grid=emptyGrid(),gems=emptyGrid(false),tray=[null,null,null];
 let score=0,shownScore=0,scoreBump=0,streak=0,since=0,linesRun=0,maxCombo=0,startBest=0,level=1;
 let timeLeft=90,timeMax=90,lastSec=99,def=null,advLevel=1,movesLeft=0,gemsGot=0,placed=0,unlockedRun=[];
-let state='title',drag=null,tool=null,shake=0,dieT=0,time=0,bumpT=9,endReason='',sheetOpen=false;
+let state='title',drag=null,tool=null,shake=0,dieT=0,time=0,bumpT=9,endReason='',sheetOpen=false,dealt=0,giveArm=0;
 const pop=Array.from({length:N},()=>new Array(N).fill(1));
 let fx=[],parts=[],floats=[],banner=null,flyers=[];
 
@@ -443,7 +446,7 @@ function layout(){
   const total=hud+boardS+cell*(gap+trayCells)+pbar,top=Math.max(0,(H-total)/2);
   hudY=top;boardX=Math.round((W-boardS)/2);boardY=Math.round(top+hud);trayY=boardY+boardS+cell*gap;trayH=cell*trayCells;pbarY=trayY+trayH;
   const pb=$('pbar');pb.style.top=pbarY+'px';pb.style.height=pbar+'px';
-  $('stuck').style.top=(trayY-34)+'px';
+  $('stuck').style.top=(hudY+62)+'px';
   spriteCache.clear();buildBg();
   tray.forEach((p,i)=>{if(p&&!(drag&&drag.i===i)){const h=home(i,p);p.x=h.x;p.y=h.y;p.s=h.s}});
 }
@@ -543,7 +546,7 @@ function diff(){
 }
 function genSet(){
   const d=diff();
-  if(mode==='daily')return[0,1,2].map(()=>mkPiece(pickShape(d,rng),rng()*7|0));
+  if(mode==='daily'){const dd=Math.min(1,dealt/24);dealt++;return[0,1,2].map(()=>mkPiece(pickShape(dd,rng),rng()*7|0))}
   let set;
   for(let t=0;t<40;t++){
     const used=new Set();
@@ -566,7 +569,9 @@ function save(){
 }
 function loadSave(){
   const s=store.get('save',null);
-  if(!s||!Array.isArray(s.grid)||s.grid.length!==N||!Array.isArray(s.tray))return null;
+  if(!s||typeof s!=='object'||!Array.isArray(s.grid)||s.grid.length!==N||!Array.isArray(s.tray)||s.tray.length!==3||typeof s.score!=='number')return null;
+  for(const r of s.grid)if(!Array.isArray(r)||r.length!==N||r.some(v=>typeof v!=='number'))return null;
+  for(const t of s.tray)if(t!==null&&(!Array.isArray(t)||!Number.isInteger(t[0])||!SHAPES[t[0]]||!Number.isInteger(t[1])||t[1]<0||t[1]>6))return null;
   return s;
 }
 
@@ -629,7 +634,7 @@ function startGame(m,lv){
   mode=m;rng=Math.random;
   grid=emptyGrid();gems=emptyGrid(false);
   score=0;shownScore=0;streak=0;since=0;linesRun=0;maxCombo=0;level=1;placed=0;gemsGot=0;unlockedRun=[];endReason='';
-  if(m==='daily')rng=mulberry32(hashStr('reef-daily-'+today()));
+  dealt=0;if(m==='daily')rng=mulberry32(hashStr('reef-daily-'+today()));
   if(m==='blitz'){timeLeft=timeMax=90;lastSec=99}
   if(m==='adv'){advLevel=lv;def=levelDef(lv);grid=def.grid.map(r=>r.slice());gems=def.gems.map(r=>r.slice());movesLeft=def.moves}
   else def=null;
@@ -667,7 +672,7 @@ function onStuck(){
   if(canRescue()){state='stuck';$('stuck').classList.add('show');SND.bad();buzz([30,50,30]);updPbar();return}
   startDying(mode==='adv'?'Out of room!':'No room left!');
 }
-function hideStuck(){$('stuck').classList.remove('show')}
+function hideStuck(){$('stuck').classList.remove('show');clearTimeout(giveArm);giveArm=0;$('bGive').textContent='Give up'}
 function afterPower(){
   if(mode==='adv'&&goalDone()){advWin();return}
   if(state==='stuck'){
@@ -1251,7 +1256,11 @@ click('bResume',()=>{
 click('bRestart',()=>{SND.tap();if(mode==='classic')store.del('save');startGame(mode,advLevel)});
 click('bHome',()=>{SND.tap();if(mode==='classic')save();goTitle()});
 click('oHome',()=>{SND.tap();goTitle()});
-click('bGive',()=>{SND.tap();if(state==='stuck')startDying('No room left!')});
+click('bGive',()=>{
+  SND.tap();if(state!=='stuck')return;
+  if(!giveArm){$('bGive').textContent='Tap again to end';giveArm=setTimeout(()=>{giveArm=0;$('bGive').textContent='Give up'},2500);return}
+  startDying('No room left!');
+});
 document.addEventListener('pointerdown',unlockAudio,{passive:true});
 document.addEventListener('contextmenu',e=>e.preventDefault());
 document.addEventListener('visibilitychange',()=>{if(document.hidden){save();if(state==='play'&&mode==='blitz')pauseGame()}});
