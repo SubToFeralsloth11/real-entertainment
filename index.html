@@ -13,6 +13,9 @@ main{max-width:520px;margin:0 auto;padding:calc(env(safe-area-inset-top) + 28px)
 h1{margin:0;font-weight:900;font-size:clamp(30px,10vw,46px);line-height:1.05;letter-spacing:1px;text-align:center;background:linear-gradient(90deg,#b06cff,#ff7ad9,#7af);-webkit-background-clip:text;background-clip:text;color:transparent}
 .sub{text-align:center;color:#bfefff;opacity:.7;margin:6px 0 18px}
 .wallet{display:flex;justify-content:center;gap:8px;align-items:center;margin:0 auto 22px;padding:10px 18px;border-radius:99px;background:rgba(255,213,74,.12);color:#ffd54a;font-weight:800;width:max-content}
+.daily{display:block;width:100%;margin:0 0 18px;padding:14px;border:0;border-radius:18px;font:800 16px system-ui;color:#04121f;background:linear-gradient(90deg,#ffd54a,#ff7ad9);box-shadow:0 0 24px rgba(255,213,74,.35);animation:pulse 1.6s ease-in-out infinite}
+.daily[disabled]{background:rgba(255,255,255,.07);color:#bfefff;box-shadow:none;animation:none;font-weight:600;font-size:13px}
+@keyframes pulse{50%{transform:scale(1.03)}}
 a.card{display:flex;align-items:center;gap:16px;padding:16px;margin-bottom:14px;border-radius:22px;text-decoration:none;color:#fff;background:rgba(255,255,255,.06);border:1px solid rgba(255,255,255,.08);transition:transform .12s;position:relative;overflow:hidden}
 a.card:active{transform:scale(.97)}
 a.card::before{content:"";position:absolute;inset:0;background:linear-gradient(120deg,var(--c),transparent 60%);opacity:.22}
@@ -32,6 +35,7 @@ footer{text-align:center;font-size:12px;opacity:.45;margin-top:20px;line-height:
 <h1>REAL<br>ENTERTAINMENT</h1>
 <div class="sub">5 games · one ocean · endless pearls</div>
 <div class="wallet">🫧 <span id="p">0</span> pearls</div>
+<button class="daily" id="d"></button>
 <div id="list"></div>
 <footer>Pearls you earn in any game are shared, so spend them on Ink Dash skins.<br>Tip: Share → Add to Home Screen to play full-screen.</footer>
 </main>
@@ -44,7 +48,13 @@ const G=[
  ['breaker','🎯','Bubble Breaker','Smash bricks across levels, grab power-ups.','#2fd1c0','breaker_best']
 ];
 const ls=k=>+localStorage.getItem(k)||0;
-function render(){document.getElementById('p').textContent=+localStorage.inkPearls||0;
+const day=()=>Math.floor((Date.now()-new Date().getTimezoneOffset()*6e4)/864e5);
+function dailyState(){const last=+localStorage.dailyLast||0,st=+localStorage.dailyStreak||0,d=day();return{ready:last<d,streak:last===d-1||last===d?st:0}}
+document.getElementById('d').onclick=()=>{const s=dailyState();if(!s.ready)return;const n=s.streak+1,r=20+10*Math.min(n-1,6);
+ localStorage.dailyLast=day();localStorage.dailyStreak=n;localStorage.inkPearls=(+localStorage.inkPearls||0)+r;navigator.vibrate&&navigator.vibrate([20,30,40]);render()};
+function render(){const s=dailyState(),b=document.getElementById('d');b.disabled=!s.ready;
+ b.textContent=s.ready?`🎁 Claim daily gift: +${20+10*Math.min(s.streak,6)} pearls (day ${s.streak+1} streak)`:`✓ Daily gift claimed · ${s.streak}-day streak · come back tomorrow for more`;
+ document.getElementById('p').textContent=+localStorage.inkPearls||0;
 document.getElementById('list').innerHTML=G.map(([id,ic,n,d,c,k])=>`<a class="card" href="${id}/" style="--c:${c}"><div class="ic">${ic}</div><div class="tx"><b>${n}</b><span>${d}</span></div><div class="best">BEST<i>${ls(k)}</i></div></a>`).join('')}
 render();
 for(let i=0;i<14;i++){const b=document.createElement('div'),s=4+Math.random()*12;b.className='bub';Object.assign(b.style,{width:s+'px',height:s+'px',left:Math.random()*100+'vw',animationDuration:8+Math.random()*12+'s',animationDelay:-Math.random()*20+'s'});document.body.appendChild(b)}
