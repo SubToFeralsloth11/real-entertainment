@@ -436,8 +436,9 @@ let endlessBest = +lsGet(K.end, 0) || 0;
 let skinId = lsGet(K.skin, 'aqua');
 let settings = lsGet(K.set, null);
 if (!settings || typeof settings !== 'object') settings = { sound: lsGet('breaker_sound', true) !== false, haptics: true, fx: true, sens: 1 };
-if (!(settings.sens >= 0 && settings.sens <= 2)) settings.sens = 1;
+if (!Number.isInteger(settings.sens) || !SENS[settings.sens]) settings.sens = 1;
 let upg = lsGet(K.upg, {}); if (!upg || typeof upg !== 'object') upg = {};
+for (const u of UPGRADES) upg[u.id] = Math.max(0, Math.min(u.max, Math.floor(+upg[u.id] || 0)));
 function totalStars() { let s = 0; for (let i = 0; i < LEVELS.length; i++) s += stars[i] || 0; return s; }
 function skin() { const s = SKINS.find(x => x.id === skinId); return s && totalStars() >= s.need ? s : SKINS[0]; }
 const durMul = () => 1 + 0.2 * (upg.dur || 0);

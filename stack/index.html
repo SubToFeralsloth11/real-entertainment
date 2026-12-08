@@ -470,7 +470,7 @@ function drop() {
     }
   }
   if (placed.gold && mode !== 'demo') {
-    const g = r.type === 'perfect' ? 8 : 3;
+    const g = Math.round((r.type === 'perfect' ? 8 : 3) * MODES[mode].pearl);
     goldPearls += g; sfxGold();
     burst(placed, 24, '#ffd54a', 340);
     floater(placed, '+' + g + ' PEARLS', '#ffd54a', 0.25, true);
@@ -632,14 +632,14 @@ $('pMenu').addEventListener('click', showTitle);
 $('oRetry').addEventListener('click', () => startGame(mode));
 $('oMenu').addEventListener('click', showTitle);
 function pause() { if (state !== 'play') return; state = 'paused'; show('pause'); }
-function resume() { if (state !== 'paused') return; hideAll(); state = 'play'; last = performance.now(); }
+function resume() { if (state !== 'paused') return; hideAll(); state = 'play'; last = performance.now(); if (!cur && misses < MODES[mode].lives) spawn(); }
 document.addEventListener('visibilitychange', () => { if (document.hidden) pause(); });
 
 // ---------- input ----------
 window.addEventListener('pointerdown', e => {
   ensureAudio();
   if (e.target.closest && e.target.closest('a,button,.panel')) return;
-  if (state === 'play') { e.preventDefault(); drop(); }
+  if (state === 'play' && cur && curT > 0.1) { e.preventDefault(); drop(); }
 });
 window.addEventListener('keydown', e => {
   if (e.code === 'Space' || e.code === 'Enter') {
